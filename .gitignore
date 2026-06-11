@@ -1,0 +1,27 @@
+# Secrets — never commit these
+.env
+linkedin_session.json
+
+# Python
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Database
+*.db
+*.sqlite
+
+# Logs and outputs
+logs/
+*.log
+login_*.png
+checkpoint_*.png
+login_failed*.png
+
+# Reports
+reports/
+
+# VS Code
+.vscode/

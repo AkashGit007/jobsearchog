@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI Job Agent Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Syne:wght@400;600;800&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --border: #1e1e2e;
+    --accent: #7c3aed;
+    --accent2: #06b6d4;
+    --green: #10b981;
+    --red: #ef4444;
+    --yellow: #f59e0b;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; }
+
+  /* ── Sidebar ── */
+  .layout { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 28px 16px;
+    display: flex; flex-direction: column; gap: 4px;
+    position: sticky; top: 0; height: 100vh;
+  }
+  .logo { font-size: 18px; font-weight: 800; color: #fff; margin-bottom: 24px; padding: 0 8px; letter-spacing: -0.5px; }
+  .logo span { color: var(--accent); }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 12px; border-radius: 8px; cursor: pointer;
+    font-size: 14px; font-weight: 600; color: var(--muted);
+    transition: all .15s; border: none; background: none; text-align: left; width: 100%;
+  }
+  .nav-item:hover { background: var(--border); color: var(--text); }
+  .nav-item.active { background: rgba(124,58,237,.15); color: var(--accent); }
+  .nav-item .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+
+  /* ── Main ── */
+  .main { padding: 32px 36px; overflow-y: auto; }
+  .page { display: none; }
+  .page.active { display: block; }
+  .page-title { font-size: 28px; font-weight: 800; letter-spacing: -1px; margin-bottom: 28px; }
+  .page-title span { color: var(--accent); }
+
+  /* ── Scheduler Status Card ── */
+  .scheduler-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 24px;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+    transition: border-color .3s;
+  }
+  .scheduler-card.running { border-color: rgba(16,185,129,.3); }
+  .scheduler-card.stopped { border-color: rgba(239,68,68,.3); }
+  .sched-left { display: flex; align-items: center; gap: 10px; }
+  .sched-dot {
+    width: 12px; height: 12px; border-radius: 50%;
+    background: #333; flex-shrink: 0;
+    transition: background .3s;
+  }
+  .sched-dot.running {
+    background: var(--green);
+    animation: pulse-green 2s infinite;
+  }
+  .sched-dot.stopped { background: var(--red); }
+  @keyframes pulse-green {
+    0%   { box-shadow: 0 0 0 0   rgba(16,185,129,0.6); }
+    70%  { box-shadow: 0 0 0 8px rgba(16,185,129,0);   }
+    100% { box-shadow: 0 0 0 0   rgba(16,185,129,0);   }
+  }
+  .sched-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 3px; }
+  .sched-status-text { font-size: 14px; font-weight: 600; color: var(--muted); transition: color .3s; }
+  .sched-status-text.running { color: var(--green); }
+  .sched-status-text.stopped { color: var(--red); }
+  .sched-jobs { display: flex; gap: 10px; flex-wrap: wrap; }
+  .sched-pill {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-family: var(--mono);
+  }
+  .sched-pill-name { color: var(--muted); }
+  .sched-pill-time { color: var(--accent); margin-left: 8px; font-weight: 600; }
+  .sched-updated { font-size: 11px; color: #333; font-family: var(--mono); }
+
+  /* ── Stat Cards ── */
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 32px; }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px;
+  }
+  .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 8px; }
+  .stat-value { font-size: 36px; font-weight: 800; font-family: var(--mono); letter-spacing: -2px; }
+  .stat-value.green { color: var(--green); }
+  .stat-value.red { color: var(--red); }
+  .stat-value.blue { color: var(--accent2); }
+  .stat-value.purple { color: var(--accent); }
+  .stat-value.yellow { color: var(--yellow); }
+
+  /* ── Table ── */
+  .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .table-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .table-header h3 { font-size: 15px; font-weight: 600; }
+  .refresh-btn {
+    background: rgba(124,58,237,.15); color: var(--accent); border: 1px solid rgba(124,58,237,.3);
+    padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
+    transition: all .15s; font-family: var(--sans);
+  }
+  .refresh-btn:hover { background: rgba(124,58,237,.3); }
+  table { width: 100%; border-collapse: collapse; }
+  th { padding: 12px 16px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); border-bottom: 1px solid var(--border); }
+  td { padding: 12px 16px; font-size: 13px; font-family: var(--mono); border-bottom: 1px solid rgba(30,30,46,.6); }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,.02); }
+  .empty { padding: 40px; text-align: center; color: var(--muted); font-size: 14px; }
+
+  /* ── Badges ── */
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+  .badge-applied   { background: rgba(16,185,129,.15); color: var(--green); }
+  .badge-failed    { background: rgba(239,68,68,.15);  color: var(--red); }
+  .badge-skipped   { background: rgba(245,158,11,.15); color: var(--yellow); }
+  .badge-pending   { background: rgba(6,182,212,.15);  color: var(--accent2); }
+  .badge-duplicate { background: rgba(100,116,139,.15);color: var(--muted); }
+
+  /* ── Live indicator ── */
+  .live-badge { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--green); }
+  .pulse { width: 8px; height: 8px; background: var(--green); border-radius: 50%; animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(1.3)} }
+
+  /* ── Reports ── */
+  .report-list { display: grid; gap: 10px; }
+  .report-item {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px 20px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .report-date { font-family: var(--mono); font-size: 14px; font-weight: 600; }
+  .dl-btn {
+    background: rgba(6,182,212,.15); color: var(--accent2); border: 1px solid rgba(6,182,212,.3);
+    padding: 6px 16px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
+    text-decoration: none; font-family: var(--sans);
+  }
+  .dl-btn:hover { background: rgba(6,182,212,.3); }
+
+  /* ── Loading ── */
+  .loading { color: var(--muted); font-family: var(--mono); font-size: 13px; padding: 32px; text-align: center; }
+
+  /* ── Top bar ── */
+  .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 28px; }
+  .clock { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <div class="logo">AI<span>Job</span>Agent</div>
+    <button class="nav-item active" onclick="showPage('overview', event)"><span class="dot"></span>Overview</button>
+    <button class="nav-item" onclick="showPage('live', event)"><span class="dot"></span>Live Jobs</button>
+    <button class="nav-item" onclick="showPage('applied', event)"><span class="dot"></span>Applied Jobs</button>
+    <button class="nav-item" onclick="showPage('failed', event)"><span class="dot"></span>Failed Jobs</button>
+    <button class="nav-item" onclick="showPage('logs', event)"><span class="dot"></span>Activity Logs</button>
+    <button class="nav-item" onclick="showPage('reports', event)"><span class="dot"></span>CSV Reports</button>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="main">
+
+    <!-- ── Overview ───────────────────────────────────────────────────── -->
+    <div class="page active" id="page-overview">
+      <div class="topbar">
+        <div class="page-title">Dashboard <span>Overview</span></div>
+        <div style="display:flex;align-items:center;gap:16px">
+          <div class="live-badge"><div class="pulse"></div>Agent Active</div>
+          <div class="clock" id="clock">--:--:--</div>
+        </div>
+      </div>
+
+      <!-- Scheduler Status Card — sits above stats -->
+      <div class="scheduler-card" id="sched-card">
+        <div class="sched-left">
+          <div class="sched-dot" id="sched-dot"></div>
+          <div>
+            <div class="sched-label">Scheduler Engine</div>
+            <div class="sched-status-text" id="sched-status-text">Checking…</div>
+          </div>
+        </div>
+        <div class="sched-jobs" id="sched-jobs">
+          <div class="sched-pill"><span class="sched-pill-name">Loading jobs…</span></div>
+        </div>
+        <div class="sched-updated" id="sched-updated">—</div>
+      </div>
+
+      <div class="stats-grid" id="stats-grid">
+        <div class="stat-card"><div class="stat-label">Total Scanned</div><div class="stat-value blue"   id="s-total">—</div></div>
+        <div class="stat-card"><div class="stat-label">Applied</div>       <div class="stat-value green"  id="s-applied">—</div></div>
+        <div class="stat-card"><div class="stat-label">Skipped</div>       <div class="stat-value yellow" id="s-skipped">—</div></div>
+        <div class="stat-card"><div class="stat-label">Failed</div>        <div class="stat-value red"    id="s-failed">—</div></div>
+        <div class="stat-card"><div class="stat-label">Duplicates</div>    <div class="stat-value"        id="s-dup">—</div></div>
+        <div class="stat-card"><div class="stat-label">Success Rate</div>  <div class="stat-value purple" id="s-rate">—</div></div>
+      </div>
+
+      <div class="table-wrap">
+        <div class="table-header">
+          <h3>Recent Activity</h3>
+          <button class="refresh-btn" onclick="loadLogs()">↻ Refresh</button>
+        </div>
+        <div id="recent-logs"><div class="loading">Loading…</div></div>
+      </div>
+    </div>
+
+    <!-- ── Live Jobs ──────────────────────────────────────────────────── -->
+    <div class="page" id="page-live">
+      <div class="page-title">Live <span>Jobs</span></div>
+      <div class="table-wrap">
+        <div class="table-header"><h3>Pending Applications</h3><button class="refresh-btn" onclick="loadLiveJobs()">↻ Refresh</button></div>
+        <div id="live-jobs-table"><div class="loading">Loading…</div></div>
+      </div>
+    </div>
+
+    <!-- ── Applied ────────────────────────────────────────────────────── -->
+    <div class="page" id="page-applied">
+      <div class="page-title">Applied <span>Jobs</span></div>
+      <div class="table-wrap">
+        <div class="table-header"><h3>Successfully Applied</h3><button class="refresh-btn" onclick="loadAppliedJobs()">↻ Refresh</button></div>
+        <div id="applied-jobs-table"><div class="loading">Loading…</div></div>
+      </div>
+    </div>
+
+    <!-- ── Failed ─────────────────────────────────────────────────────── -->
+    <div class="page" id="page-failed">
+      <div class="page-title">Failed <span>Jobs</span></div>
+      <div class="table-wrap">
+        <div class="table-header"><h3>Failed Applications</h3><button class="refresh-btn" onclick="loadFailedJobs()">↻ Refresh</button></div>
+        <div id="failed-jobs-table"><div class="loading">Loading…</div></div>
+      </div>
+    </div>
+
+    <!-- ── Logs ───────────────────────────────────────────────────────── -->
+    <div class="page" id="page-logs">
+      <div class="page-title">Agent <span>Activity</span></div>
+      <div class="table-wrap">
+        <div class="table-header"><h3>All Application Logs</h3><button class="refresh-btn" onclick="loadLogs(true)">↻ Refresh</button></div>
+        <div id="all-logs-table"><div class="loading">Loading…</div></div>
+      </div>
+    </div>
+
+    <!-- ── Reports ────────────────────────────────────────────────────── -->
+    <div class="page" id="page-reports">
+      <div class="page-title">CSV <span>Reports</span></div>
+      <div style="display:flex;gap:12px;margin-bottom:20px">
+        <button class="refresh-btn" onclick="loadReports()">↻ Refresh</button>
+        <button class="refresh-btn" onclick="triggerReport()" style="background:rgba(16,185,129,.15);color:var(--green);border-color:rgba(16,185,129,.3)">⚡ Generate Now</button>
+      </div>
+      <div class="report-list" id="report-list"><div class="loading">Loading…</div></div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+const API = '';
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+function showPage(name, e) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  if (e && e.currentTarget) e.currentTarget.classList.add('active');
+  if (name === 'overview') { loadStats(); loadLogs(); fetchSchedulerStatus(); }
+  if (name === 'live')     loadLiveJobs();
+  if (name === 'applied')  loadAppliedJobs();
+  if (name === 'failed')   loadFailedJobs();
+  if (name === 'logs')     loadLogs(true);
+  if (name === 'reports')  loadReports();
+}
+
+// ── Clock ─────────────────────────────────────────────────────────────────────
+function updateClock() {
+  const el = document.getElementById('clock');
+  if (el) el.textContent = new Date().toLocaleTimeString('en-IN', {
+    hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Kolkata'
+  });
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── Scheduler Status ──────────────────────────────────────────────────────────
+async function fetchSchedulerStatus() {
+  const card    = document.getElementById('sched-card');
+  const dot     = document.getElementById('sched-dot');
+  const text    = document.getElementById('sched-status-text');
+  const jobs    = document.getElementById('sched-jobs');
+  const updated = document.getElementById('sched-updated');
+
+  try {
+    const res  = await fetch(API + '/debug/scheduler');
+    const data = await res.json();
+
+    if (data.scheduler_started) {
+      card.className = 'scheduler-card running';
+      dot.className  = 'sched-dot running';
+      text.className = 'sched-status-text running';
+      text.textContent = data.cycle_running
+        ? '⚙  Cycle Running'
+        : 'Running — ' + data.job_count + ' job' + (data.job_count !== 1 ? 's' : '') + ' active';
+    } else {
+      card.className = 'scheduler-card stopped';
+      dot.className  = 'sched-dot stopped';
+      text.className = 'sched-status-text stopped';
+      text.textContent = 'Stopped';
+    }
+
+    // Render job pills
+    jobs.innerHTML = (data.jobs || []).map(function(job) {
+      var nextRun = '—';
+      if (job.next_run && job.next_run !== 'None') {
+        try {
+          nextRun = new Date(job.next_run).toLocaleTimeString('en-IN', {
+            hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata'
+          });
+        } catch(e) { nextRun = job.next_run; }
+      }
+      return '<div class="sched-pill">'
+           + '<span class="sched-pill-name">' + job.name + '</span>'
+           + '<span class="sched-pill-time">Next ' + nextRun + '</span>'
+           + '</div>';
+    }).join('');
+
+    updated.textContent = 'Updated ' + new Date().toLocaleTimeString('en-IN', {
+      hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Kolkata'
+    });
+
+  } catch (err) {
+    if (card)  card.className  = 'scheduler-card stopped';
+    if (dot)   dot.className   = 'sched-dot stopped';
+    if (text)  { text.className = 'sched-status-text stopped'; text.textContent = 'Unreachable'; }
+    if (jobs)  jobs.innerHTML  = '';
+    console.error('Scheduler status fetch failed:', err);
+  }
+}
+
+// ── Stats ─────────────────────────────────────────────────────────────────────
+async function loadStats() {
+  try {
+    const r = await fetch(API + '/api/stats');
+    const d = await r.json();
+    document.getElementById('s-total').textContent   = d.total_scanned;
+    document.getElementById('s-applied').textContent = d.applied;
+    document.getElementById('s-skipped').textContent = d.skipped;
+    document.getElementById('s-failed').textContent  = d.failed;
+    document.getElementById('s-dup').textContent     = d.duplicate;
+    document.getElementById('s-rate').textContent    = d.success_rate + '%';
+  } catch(e) { console.error(e); }
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function badge(status) {
+  var map = { applied:'badge-applied', failed:'badge-failed', skipped:'badge-skipped', pending:'badge-pending', duplicate:'badge-duplicate' };
+  return '<span class="badge ' + (map[status] || '') + '">' + status + '</span>';
+}
+function truncate(str, n) { n = n || 40; return str && str.length > n ? str.slice(0,n)+'…' : (str||'-'); }
+function fmtDate(d) { return d ? new Date(d).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'}) : '-'; }
+
+function jobsTable(jobs, showScore) {
+  if (showScore === undefined) showScore = true;
+  if (!jobs.length) return '<div class="empty">No jobs found.</div>';
+  return '<table><thead><tr>'
+    + '<th>Company</th><th>Title</th><th>Method</th>'
+    + (showScore ? '<th>Score</th>' : '')
+    + '<th>Status</th><th>Discovered</th><th>Link</th>'
+    + '</tr></thead><tbody>'
+    + jobs.map(function(j) {
+        return '<tr>'
+          + '<td>' + (j.company||'-') + '</td>'
+          + '<td>' + truncate(j.title) + '</td>'
+          + '<td>' + (j.apply_method||'-') + '</td>'
+          + (showScore ? '<td style="color:' + (j.match_score>=70?'var(--green)':'var(--yellow)') + '">' + (j.match_score||0) + '</td>' : '')
+          + '<td>' + badge(j.status) + '</td>'
+          + '<td>' + fmtDate(j.discovered_at) + '</td>'
+          + '<td><a href="' + j.url + '" target="_blank" style="color:var(--accent2);text-decoration:none;font-size:12px">↗ Open</a></td>'
+          + '</tr>';
+      }).join('')
+    + '</tbody></table>';
+}
+
+function logsTable(logs) {
+  if (!logs.length) return '<div class="empty">No logs found.</div>';
+  return '<table><thead><tr>'
+    + '<th>Company</th><th>Title</th><th>Method</th><th>Email</th><th>Status</th><th>Notes</th><th>Time</th>'
+    + '</tr></thead><tbody>'
+    + logs.map(function(l) {
+        return '<tr>'
+          + '<td>' + (l.company||'-') + '</td>'
+          + '<td>' + truncate(l.job_title||'-') + '</td>'
+          + '<td>' + (l.method||'-') + '</td>'
+          + '<td style="font-size:11px">' + (l.email||'-') + '</td>'
+          + '<td>' + badge(l.status) + '</td>'
+          + '<td style="color:var(--muted);font-size:11px">' + truncate(l.notes||l.error||'-',50) + '</td>'
+          + '<td style="color:var(--muted)">' + fmtDate(l.timestamp) + '</td>'
+          + '</tr>';
+      }).join('')
+    + '</tbody></table>';
+}
+
+// ── Data Loaders ──────────────────────────────────────────────────────────────
+async function loadLiveJobs() {
+  document.getElementById('live-jobs-table').innerHTML = '<div class="loading">Loading…</div>';
+  try {
+    const r = await fetch(API+'/api/jobs/live');
+    const d = await r.json();
+    document.getElementById('live-jobs-table').innerHTML = jobsTable(d.jobs||[]);
+  } catch(e) { document.getElementById('live-jobs-table').innerHTML = '<div class="empty">Error loading.</div>'; }
+}
+
+async function loadAppliedJobs() {
+  document.getElementById('applied-jobs-table').innerHTML = '<div class="loading">Loading…</div>';
+  try {
+    const r = await fetch(API+'/api/jobs/applied');
+    const d = await r.json();
+    document.getElementById('applied-jobs-table').innerHTML = jobsTable(d.jobs||[]);
+  } catch(e) { document.getElementById('applied-jobs-table').innerHTML = '<div class="empty">Error loading.</div>'; }
+}
+
+async function loadFailedJobs() {
+  document.getElementById('failed-jobs-table').innerHTML = '<div class="loading">Loading…</div>';
+  try {
+    const r = await fetch(API+'/api/jobs/failed');
+    const d = await r.json();
+    document.getElementById('failed-jobs-table').innerHTML = jobsTable(d.jobs||[]);
+  } catch(e) { document.getElementById('failed-jobs-table').innerHTML = '<div class="empty">Error loading.</div>'; }
+}
+
+async function loadLogs(full) {
+  full = full || false;
+  const target = full ? 'all-logs-table' : 'recent-logs';
+  document.getElementById(target).innerHTML = '<div class="loading">Loading…</div>';
+  try {
+    const r = await fetch(API+'/api/logs?limit='+(full?200:20));
+    const d = await r.json();
+    document.getElementById(target).innerHTML = logsTable(d.logs||[]);
+  } catch(e) { document.getElementById(target).innerHTML = '<div class="empty">Error loading.</div>'; }
+}
+
+async function loadReports() {
+  document.getElementById('report-list').innerHTML = '<div class="loading">Loading…</div>';
+  try {
+    const r = await fetch(API+'/api/reports');
+    const d = await r.json();
+    const reports = d.reports||[];
+    if (!reports.length) {
+      document.getElementById('report-list').innerHTML = '<div class="loading">No reports yet.</div>';
+      return;
+    }
+    document.getElementById('report-list').innerHTML = reports.map(function(dt) {
+      return '<div class="report-item">'
+        + '<div><div class="report-date">📄 ' + dt + '</div>'
+        + '<div style="font-size:12px;color:var(--muted);margin-top:4px">Daily application summary</div></div>'
+        + '<a href="' + API + '/api/reports/' + dt + '/download" class="dl-btn">⬇ Download CSV</a>'
+        + '</div>';
+    }).join('');
+  } catch(e) {
+    document.getElementById('report-list').innerHTML = '<div class="empty">Error loading.</div>';
+  }
+}
+
+async function triggerReport() {
+  try {
+    await fetch(API+'/api/reports/generate', {method:'POST'});
+    setTimeout(loadReports, 1000);
+  } catch(e) { alert('Failed to generate report'); }
+}
+
+// ── Auto-refresh every 30s (stats + logs) and every 15s (scheduler) ──────────
+setInterval(function() {
+  if (document.getElementById('page-overview').classList.contains('active')) {
+    loadStats();
+    loadLogs();
+  }
+}, 30000);
+
+setInterval(fetchSchedulerStatus, 15000);
+
+// ── Initial load ──────────────────────────────────────────────────────────────
+loadStats();
+loadLogs();
+fetchSchedulerStatus();
+</script>
+</body>
+</html>
